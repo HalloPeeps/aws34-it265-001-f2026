@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host</title>
+<style>
+  :root { --bg:#14111f; --card:#221d36; --accent:#ffcf33; --text:#f4f1ff; --muted:#9a93b8; --ok:#4ade80; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family: system-ui, sans-serif;
+         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2.5vh; text-align:center; padding:4vh 4vw; }
+  .label { color:var(--muted); font-size:clamp(1rem,2.2vw,1.6rem); letter-spacing:.1em; text-transform:uppercase; }
+  .url { font-size:clamp(1.4rem,3.5vw,2.8rem); font-weight:700; }
+  .code { font-size:clamp(5rem,18vw,14rem); font-weight:900; letter-spacing:.15em; color:var(--accent); line-height:1; }
+  .slots { display:flex; gap:3vw; margin-top:2vh; }
+  .slot { background:var(--card); border-radius:20px; padding:3vh 3vw; min-width:24vw; font-size:clamp(1.4rem,3vw,2.4rem); font-weight:700; border:3px solid transparent; }
+  .slot.empty { color:var(--muted); border:3px dashed #3a3358; font-weight:500; }
+  .slot .tag { display:block; font-size:.45em; font-weight:600; margin-top:.5em; color:var(--muted); }
+  .slot .tag.leader { color:var(--accent); }
+  .slot.offline { opacity:.5; }
+  .slot.offline .tag.conn { color:var(--bad); }
+  .status { font-size:clamp(1.2rem,2.5vw,2rem); color:var(--muted); min-height:1.5em; }
+  #banner { position:fixed; top:0; left:0; right:0; background:var(--bad); color:#000; padding:.5rem; font-weight:700; display:none; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="banner">Reconnecting to server...</div>
+
+<div id="lobby">
+  <div class="label">Join at</div>
+  <div class="url" id="url">...</div>
+  <div class="label" style="margin-top:2vh">Room code</div>
+  <div class="code" id="code">----</div>
+  <div class="slots" id="slots"></div>
+  <div class="status" id="status"></div>
+</div>
+
+<div id="game" class="hidden">
+  <div class="label">Stage 1</div>
+  <div class="code" style="font-size:clamp(3rem,10vw,8rem)">Dealing cards...</div>
+  <div class="status">Game loop goes here.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let ws, retry = 0, joinBase = location.origin;
+const saved = () => { try { return JSON.parse(localStorage.getItem('hostSession')); } catch { return null; } };
+
+// The URL players should type: use the LAN address when the host page was opened via localhost
+fetch('/info').then(r => r.json()).then(info => {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  joinBase = local ? info.lanUrl : location.origin;
+  $('url').textContent = joinBase.replace(/^https?:\/\//, '');
+}).catch(() => { $('url').textContent = location.host; });
+
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host);
+  ws.onopen = () => {
+    retry = 0; $('banner').style.display = 'none';
+    const s = saved();
+    ws.send(JSON.stringify(s ? { type: 'hostResume', code: s.code, hostKey: s.hostKey } : { type: 'hostCreate' }));
+  };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'hosted') {
+      localStorage.setItem('hostSession', JSON.stringify({ code: msg.code, hostKey: msg.hostKey }));
+      $('code').textContent = msg.code;
+    } else if (msg.type === 'error') {
+      // Saved room no longer exists: start fresh
+      localStorage.removeItem('hostSession');
+      ws.send(JSON.stringify({ type: 'hostCreate' }));
+    } else if (msg.type === 'state') {
+      render(msg);
+    }
+  };
+  ws.onclose = () => {
+    $('banner').style.display = 'block';
+    setTimeout(connect, Math.min(1000 * 2 ** retry++, 5000));
+  };
+}
+
+function render(state) {
+  $('code').textContent = state.code;
+  const inLobby = state.phase === 'LOBBY';
+  $('lobby').classList.toggle('hidden', !inLobby);
+  $('game').classList.toggle('hidden', inLobby);
+  if (!inLobby) return;
+
+  const slots = $('slots');
+  slots.innerHTML = '';
+  for (let i = 0; i < state.maxPlayers; i++) {
+    const p = state.players[i];
+    const el = document.createElement('div');
+    if (!p) {
+      el.className = 'slot empty';
+      el.textContent = 'Waiting for player...';
+    } else {
+      el.className = 'slot' + (p.connected ? '' : ' offline');
+      el.textContent = p.name;
+      const tag = document.createElement('span');
+      tag.className = 'tag' + (p.isLeader ? ' leader' : '') + (!p.connected ? ' conn' : '');
+      tag.textContent = !p.connected ? 'Disconnected' : p.isLeader ? 'Leader' : 'Ready';
+      el.appendChild(tag);
+    }
+    slots.appendChild(el);
+  }
+  const ready = state.players.length === state.maxPlayers && state.players.every(p => p.connected);
+  const leader = state.players.find(p => p.isLeader);
+  $('status').textContent = ready
+    ? `Waiting for ${leader.name} to start the game`
+    : 'Waiting for players to join...';
+}
+
+connect();
+</script>
+</body>
+</html>
