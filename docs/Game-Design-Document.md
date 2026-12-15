@@ -104,7 +104,7 @@ Each character should include the back story, personality, appearance, animation
 Each level should include a synopsis, the required introductory material (and how it is provided), the objectives, and the details of what happens in the level.  Depending on the game, this may include the physical description of the map, the critical path that the player needs to take, and what encounters are important or incidental.
 > erm. Maybe we can consider the minigames to be the levels.
 ### Training level
-> Does not exist
+> Each minigame shows its rules, how to play and how to win on the reveal screen before it starts.
 
 ## Interface
 ### Visual System
@@ -117,7 +117,6 @@ How does the game player control the game?   What are the specific commands?
 >The audio is the apology video's own sound, the Deaf effect's white noise and song, and interface sounds.
 
 ### Help System
-Each minigame shows its rules, how to play and how to win on the reveal screen before it starts.
 For the following, there are no NPCs and therefore no answers:
 >## Artificial Intelligence
 >### Opponent and Enemy AI
