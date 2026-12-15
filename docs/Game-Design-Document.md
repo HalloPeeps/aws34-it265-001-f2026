@@ -129,6 +129,7 @@ For the following, there are no NPCs and therefore no answers:
 >PC users with a mouse and keyboard.
 
 ### Development Hardware and Software (including game engine)
+>Game engine uses Unity 6, Software includes Input System, 2D renderer, uGUI, TextMeshPro. Code is written in Csharp
 
 ### Network requirements
 Online play needs an internet connection. The game uses Unity Multiplayer Services sessions with Relay over secure WebSockets, which works in browsers, and Netcode for GameObjects for messaging. The lobby leader is the host, who runs the real match, and the other player holds a copy of the match state.
